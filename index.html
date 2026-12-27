@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer">
+<title>Raise a Spider Swarm: trailer preview</title>
+<style>
+:root{--bg:#12091f;--panel:#1e1233;--line:#38245a;--text:#f5efff;--dim:#b9a9d6;--gold:#ffc53d;--purple:#a45cff}
+*{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);font:17px/1.5 ui-rounded,"SF Pro Rounded",Nunito,"Segoe UI",system-ui,sans-serif}
+main{width:min(1040px,100%);margin:0 auto;padding:40px 16px 64px}
+h1{margin:0 0 6px;font-size:clamp(30px,5.4vw,52px);line-height:1.08;letter-spacing:-.02em;text-wrap:balance}
+p{margin:0;color:var(--dim)}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:12px;padding:12px 18px;font-weight:700}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+#gate{margin-top:32px;max-width:440px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px}
+#gate label{display:block;font-weight:700;margin-bottom:8px}
+#gate input{width:100%;padding:13px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);letter-spacing:.08em;text-transform:uppercase;-webkit-user-select:text;user-select:text}
+#gate button,.go{background:var(--gold);color:#2a1700}
+#gate button{margin-top:12px;width:100%}
+#msg{min-height:1.5em;margin-top:10px;color:#ffb3b3}
+#room{margin-top:26px;max-width:max(320px,calc((100vh - 300px)*16/9))}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.tabs button{background:var(--panel);border:1px solid var(--line);color:var(--dim)}
+.tabs button[aria-pressed=true]{background:var(--purple);border-color:var(--purple);color:#fff}
+#stage{position:relative;aspect-ratio:16/9;background:#000;border-radius:18px;overflow:hidden}
+#stage:fullscreen{border-radius:0;aspect-ratio:auto;width:100vw;height:100vh;display:grid;place-items:center}
+canvas{display:block;width:100%;height:100%;object-fit:contain}
+#cover{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;padding:20px;background:#0b0514}
+#cover p{max-width:38ch}
+#bar{display:flex;gap:8px;align-items:center;margin-top:12px}
+#bar button{background:var(--panel);border:1px solid var(--line);min-width:84px}
+#seek{flex:1;min-width:0;accent-color:var(--gold)}
+#time{color:var(--dim);font-variant-numeric:tabular-nums;font-size:15px}
+[hidden]{display:none!important}
+@media(max-width:560px){#bar{flex-wrap:wrap}#seek{flex:1 0 100%;order:-1}}
+@media print{body{display:none!important}}
+</style></head><body><main>
+<h1>Raise a Spider Swarm</h1><p>Trailer preview. Two versions, 30 seconds each.</p>
+<form id="gate"><label for="code">Access code</label><input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX"><button>Open preview</button><div id="msg" role="alert"></div></form>
+<section id="room" hidden><div class="tabs" id="tabs"></div>
+<div id="stage"><canvas id="cv" width="1920" height="1080"></canvas><div id="cover"><p id="why" role="status"></p><button class="go" id="go">Play</button></div></div>
+<div id="bar"><button id="pp">Play</button><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position"><span id="time">0:00</span><button id="mute">Mute</button><button id="fs">Full screen</button></div></section>
+</main><script>
+(()=>{const $=i=>document.getElementById(i),cv=$('cv'),cx=cv.getContext('2d',{alpha:false});
+let key,man,vid=null,cur=-1,shown=false,busy=0,raf=0;const cache={};
+const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),norm=s=>s.toUpperCase().replace(/[^A-Z0-9]/g,'');
+const dec=b=>crypto.subtle.decrypt({name:'AES-GCM',iv:b.subarray(0,12)},key,b.subarray(12));
+async function unlock(code){const e=new TextEncoder();man=man||await(await fetch('data.json')).json();
+ const base=await crypto.subtle.importKey('raw',e.encode(norm(code)),'PBKDF2',false,['deriveKey']);
+ key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(man.salt),iterations:man.iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);await dec(b64(man.check))}
+function wipe(){cancelAnimationFrame(raf);cx.fillStyle='#000';cx.fillRect(0,0,cv.width,cv.height)}
+function cover(text,btn){shown=false;if(vid)vid.pause();wipe();$('cover').hidden=false;$('why').textContent=text;$('go').hidden=!btn;$('go').textContent=btn||'';$('pp').textContent='Play'}
+const HID='Video hidden. Recording and screenshots are not allowed for this preview.';
+function hide(){if($('cover').hidden&&!busy)cover(HID,'Continue watching')}
+async function pick(i){cur=i;const job=++busy;[...$('tabs').children].forEach((b,j)=>b.setAttribute('aria-pressed',j===i));if(vid){vid.pause();vid=null}cover('Loading 0%','');
+ try{if(!cache[i]){const v=man.videos[i],out=[];for(let k=0;k<v.parts.length;k++){const r=await fetch(v.parts[k]);if(!r.ok)throw 0;out.push(await dec(new Uint8Array(await r.arrayBuffer())));if(cur!==i)return;$('why').textContent='Loading '+Math.round((k+1)/v.parts.length*100)+'%'}
+  const el=document.createElement('video');el.playsInline=true;el.preload='auto';el.disablePictureInPicture=true;el.disableRemotePlayback=true;const u=URL.createObjectURL(new Blob(out,{type:'video/mp4'}));
+  await new Promise((ok,no)=>{el.onloadeddata=ok;el.onloadedmetadata=()=>setTimeout(ok,800);el.onerror=no;el.src=u;el.load();setTimeout(ok,6000)});cache[i]=el}
+  if(cur!==i)return;vid=cache[i];vid.currentTime=0;vid.muted=$('mute').textContent==='Unmute';vid.onended=()=>cover('That is the end of this version.','Watch again');busy=0;cover(man.videos[i].name,'Play')}
+ catch(e){if(cur===i){busy=0;cover('The video could not load. Check your connection, then choose a version again.','')}}}
+const f=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+function draw(){if(!shown)return;cx.drawImage(vid,0,0,cv.width,cv.height);const t=performance.now()/1000;cx.save();cx.globalAlpha=.2;cx.fillStyle='#fff';cx.font='700 46px system-ui,sans-serif';cx.textAlign='center';
+ for(let i=0;i<3;i++){cx.save();cx.translate(960+Math.sin(t*.13+i*2.1)*620,200+i*330+Math.cos(t*.17+i)*70);cx.rotate(-.2);cx.fillText('PREVIEW ONLY',0,0);cx.restore()}cx.restore();
+ if(document.activeElement!==$('seek'))$('seek').value=vid.currentTime/vid.duration*1000||0;$('time').textContent=f(vid.currentTime)+' / '+f(vid.duration||0);raf=requestAnimationFrame(draw)}
+async function play(){if(!vid||busy)return;if(document.hidden||!document.hasFocus()){hide();return}if(vid.ended)vid.currentTime=0;try{await vid.play()}catch(e){cover('Press play to start.','Play');return}
+ if(!document.hasFocus()){hide();return}shown=true;$('cover').hidden=true;$('pp').textContent='Pause';cancelAnimationFrame(raf);draw()}
+function pause(){vid.pause();shown=false;cancelAnimationFrame(raf);$('pp').textContent='Play'}
+$('go').onclick=play;$('pp').onclick=()=>shown?pause():play();
+$('seek').oninput=()=>{if(vid&&vid.duration)vid.currentTime=Math.min($('seek').value/1000*vid.duration,vid.duration-.05)};$('seek').onchange=()=>$('seek').blur();
+$('mute').onclick=()=>{const m=$('mute').textContent==='Mute';if(vid)vid.muted=m;$('mute').textContent=m?'Unmute':'Mute'};
+$('fs').onclick=()=>{const s=$('stage');document.fullscreenElement?document.exitFullscreen():(s.requestFullscreen||s.webkitRequestFullscreen||(()=>{})).call(s)};
+if(!$('stage').requestFullscreen&&!$('stage').webkitRequestFullscreen)$('fs').hidden=true;
+// hide the picture the moment the page loses focus or a capture shortcut starts
+addEventListener('blur',hide);document.addEventListener('visibilitychange',()=>document.hidden&&hide());addEventListener('pagehide',hide);addEventListener('beforeprint',hide);
+addEventListener('keydown',e=>{const k=(e.key||'').toLowerCase(),m=e.metaKey||e.ctrlKey;
+ if(k==='printscreen'||(e.metaKey&&e.shiftKey)||(e.ctrlKey&&e.shiftKey)||(e.metaKey&&e.altKey)||k==='f12'||(m&&['s','p','u','c'].includes(k)&&e.target!==$('code'))){e.preventDefault();hide();return}
+ if(k===' '&&vid&&e.target.tagName!=='BUTTON'&&e.target!==$('code')){e.preventDefault();shown?pause():play()}},true);
+addEventListener('keyup',e=>{if(e.key==='PrintScreen')hide()},true);
+for(const n of['contextmenu','dragstart'])addEventListener(n,e=>{if(e.target!==$('code'))e.preventDefault()});
+if(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia)navigator.mediaDevices.getDisplayMedia=()=>{hide();return Promise.reject(new DOMException('Blocked','NotAllowedError'))};
+async function enter(c){const b=$('gate').querySelector('button');b.disabled=true;$('msg').textContent='';b.textContent='Opening…';try{await unlock(c)}catch(e){$('msg').textContent=man?'That code does not match. Check it and try again.':'The preview could not load. Check your connection and try again.';b.disabled=false;b.textContent='Open preview';return}
+ $('gate').hidden=true;$('room').hidden=false;man.videos.forEach((v,i)=>{const t=document.createElement('button');t.textContent=v.name;t.onclick=()=>pick(i);$('tabs').append(t)});pick(0)}
+$('gate').onsubmit=e=>{e.preventDefault();enter($('code').value)};
+const h=decodeURIComponent(location.hash.slice(1));if(h){$('code').value=h;enter(h)}
+})();
+</script></body></html>

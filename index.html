@@ -37,6 +37,9 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;backgroun
 .press:active{transform:translateY(6px);box-shadow:inset 0 2px 0 #fffbe6,0 1px 0 #93500f,0 2px 0 1px #2b1204,0 5px 12px #000a}
 .press:disabled{cursor:wait}#open{width:100%;margin-top:20px}
 .shake{animation:shake .5s}
+.gone #gate{transition:none;transform:none;pointer-events:none}.broken #sign:before,.broken #sign:after,.broken #bulbs{opacity:0}.broken .box{visibility:hidden}
+.slots b.hot{background:radial-gradient(#fff,#ffd257 45%,#ff6a1c);box-shadow:0 0 0 2px #7c1a02,0 0 26px 6px #ff7a1c;color:#5a1002;animation:hot .28s cubic-bezier(.2,1.8,.4,1)}
+.bit{position:fixed;z-index:6;pointer-events:none;margin:0}@keyframes hot{0%{transform:scale(1.7) rotate(9deg)}}
 
 /* the hall behind the curtain */
 #hall{position:fixed;inset:0;z-index:0;background:radial-gradient(90% 60% at 50% 42%,#3a0d17,#150509 62%,var(--black));overflow:hidden}
@@ -82,15 +85,16 @@ main:has(#stage.full){z-index:20}
 <div id="bar"><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position"><button id="pp" aria-label="Play"></button><span id="time">0:00</span><i></i><button id="mute" aria-label="Mute"></button><button id="fs" aria-label="Full screen"><svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button></div>
 <div id="cover"><div id="lead" hidden><svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" fill="none" stroke="#1d1712" stroke-width=".6"><path d="M0 45H160M80 0V90"/><circle cx="80" cy="45" r="36"/><circle cx="80" cy="45" r="32"/></svg><b id="num">3</b></div><p id="why" role="status"></p><button class="press" id="go"><svg viewBox="0 0 24 24"><path d="M5 2.5v19L22 12z"/></svg><span>Play trailer</span></button></div></div></section></main>
 <canvas id="velvet"></canvas><canvas id="air"></canvas>
-<form id="gate"><div id="sign"><canvas id="bulbs"></canvas><h1 class="vh">Trailers</h1><div id="word"></div><div class="box"><div class="panel"><div id="msg" role="alert">Enter your code</div><div class="slots"><label class="vh" for="code">Access code</label><input id="code" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" autofocus></div></div><button class="press" id="open"><svg viewBox="0 0 24 24"><path d="M5 2.5v19L22 12z"/></svg><span>Watch trailer</span></button></div></div></form>
+<form id="gate"><div id="sign"><canvas id="bulbs"></canvas><h1 class="vh">Trailers</h1><div id="word"></div><div class="box"><div class="panel"><div id="msg" role="alert">Enter your code</div><div class="slots"><label class="vh" for="code">Access code</label><input id="code" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" autofocus></div></div><button class="press" id="open"><svg viewBox="0 0 24 24"><path d="M5 2.5v19L22 12z"/></svg><span>Enter code</span></button></div></div></form>
 <script>
 // scenery: velvet curtain, bulb sign, dust, quiet sounds
 const FX=(()=>{const $=i=>document.getElementById(i),calm=matchMedia('(prefers-reduced-motion:reduce)').matches,D=document,W=()=>innerWidth,H=()=>innerHeight;
-const m={x:.5,y:.55,tx:.5,ty:.55};let open=0,want=0,openT=0,mode='idle',modeT=0,born=performance.now(),still=false;
+const m={x:.5,y:.55,tx:.5,ty:.55};let burnt=0,dim=0,open=0,want=0,openT=0,mode='idle',modeT=0,born=performance.now(),still=false;
 addEventListener('pointermove',e=>{m.tx=e.clientX/W();m.ty=1-e.clientY/H();const s=$('sign').style;if(!calm&&e.pointerType==='mouse'){s.setProperty('--ry',(m.tx-.5)*9+'deg');s.setProperty('--rx',(m.ty-.5)*6+'deg')}});
 const cv=$('velvet'),gl=cv.getContext('webgl',{alpha:true,premultipliedAlpha:true,antialias:false});let U,prog;
-const FS=`precision highp float;uniform vec2 R,M;uniform float T,O,G,P;
+const FS=`precision highp float;uniform vec2 R,M;uniform float T,O,G,P,B;
 float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y);}
 void main(){vec2 p=gl_FragCoord.xy/R;float asp=R.x/R.y,y=p.y,lf=p.x<.5?1.:-1.,s=p.x<.5?p.x:1.-p.x;
 float o=smoothstep(0.,1.,O*1.4-(1.-y)*.4),mv=o*(1.-o)*4.;
 float w=mix(.512,G,o)+(1.-O)*.0018*sin(T*.7+y*4.+lf)+mv*.02*sin(y*7.+T*3.);
@@ -114,12 +118,13 @@ vec3 n2=normalize(vec3(-sx*.5,ss*1.2,1.));float d2=max(dot(n2,L),0.);
 c=vec3(.6,.02,.075)*(.12+.12*P+d2*(.12+spot*1.1))*mix(.35,1.1,hh);
 float tr=smoothstep(.86,.875,q);vec3 gg=vec3(1.,.66,.24)*(.3+.2*P+d2*.35+spot*.7);float st=.5+.5*sin(p.x*R.x*.9);c=mix(c,gg*(q>.91?mix(.35,1.,st):1.),tr);
 c*=mix(.45,1.,smoothstep(0.,.12,1.-abs(sx)));al=1.;}
+if(B>0.){vec2 z=p*vec2(asp,1.);float f=ns(z*5.)*.5+ns(z*12.+3.)*.3+ns(z*30.)*.2,e=f*.5+length((p-vec2(.6,.5))*vec2(asp,1.))*.6-B*1.75+.12;c*=smoothstep(0.,.2,e);c+=vec3(1.7,.62,.1)*exp(-max(e,0.)*26.)*1.3+vec3(.9,.16,.02)*exp(-max(e,0.)*7.)*.6;al*=smoothstep(-.012,.0,e);}
 gl_FragColor=vec4(c*al,al);}`;
 if(gl){const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(o));gl.attachShader(prog,o)};
  prog=gl.createProgram();sh(gl.VERTEX_SHADER,'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}');sh(gl.FRAGMENT_SHADER,FS);gl.linkProgram(prog);gl.useProgram(prog);
  if(!gl.getProgramParameter(prog,gl.LINK_STATUS))D.body.classList.add('nogl');
  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.bindAttribLocation(prog,0,'a');gl.vertexAttribPointer(gl.getAttribLocation(prog,'a'),2,gl.FLOAT,false,0,0);
- U={};for(const k of['R','M','T','O','G','P'])U[k]=gl.getUniformLocation(prog,k)}else D.body.classList.add('nogl');
+ U={};for(const k of['R','M','T','O','G','P','B'])U[k]=gl.getUniformLocation(prog,k)}else D.body.classList.add('nogl');
 // sign: letters are drawn as strokes, bulbs sit along each stroke
 const LT={T:[1,'M0 0H1M.5 0V1.4'],R:[.92,'M0 1.4V0H.56Q.92 0 .92 .37T.56 .74H0M.5 .74L.92 1.4'],A:[1.04,'M0 1.4L.52 0L1.04 1.4M.2 .95H.84'],I:[0,'M0 0V1.4'],L:[.8,'M0 0V1.4H.8'],E:[.82,'M.82 0H0V1.4H.82M0 .7H.68'],S:[.88,'M.86 .24C.76 .06 .62 0 .45 0C.17 0 0 .15 0 .36C0 .84 .88 .56 .88 1.04C.88 1.26 .7 1.4 .44 1.4C.24 1.4 .08 1.32 0 1.15']};
 const bc=$('bulbs'),bx=bc.getContext('2d'),PAD=40;let base,dots=[],dpr=1,bw,bh,br=3;
@@ -136,7 +141,7 @@ function build(){dpr=Math.min(2,devicePixelRatio||1);const s=$('sign'),w=s.offse
  const b=s.querySelector('.box'),X=PAD+13,Y=PAD+b.offsetTop+13,bW=b.offsetWidth-26,bH=b.offsetHeight-26,nx=Math.round(bW/21),ny=Math.round(bH/21);let n=0;const add=(a,c)=>dots.push({x:a,y:c,l:-1,n:n++,r:Math.random()});
  for(let i=0;i<nx;i++)add(X+bW*i/nx,Y);for(let i=0;i<ny;i++)add(X+bW,Y+bH*i/ny);for(let i=nx;i>0;i--)add(X+bW*i/nx,Y+bH);for(let i=ny;i>0;i--)add(X,Y+bH*i/ny);
  for(const q of dots){const R=q.l<0?3.6:br;g.fillStyle='#2a0a04';g.beginPath();g.arc(q.x,q.y,R*1.35,0,7);g.fill();g.fillStyle='#9a6030';g.beginPath();g.arc(q.x,q.y,R,0,7);g.fill()}sign(performance.now())}
-function lit(q,t,T){const mt=(T-modeT)/1000;
+function lit(q,t,T){const mt=(T-modeT)/1000;if(dim)return 0;
  if(calm)return .95;
  if(mode==='bad'&&mt<1.1)return q.r+Math.sin(mt*47+q.r*60)*.6>.35+mt*-.3?.12:.8;
  if(mode==='win')return .35+.65*(Math.sin(t*16-(q.x+q.y)*.03)>0?1:.1);
@@ -155,7 +160,7 @@ function size(){const q=Math.min(1.25,devicePixelRatio||1);cv.width=W()*q;cv.hei
 let last=0,tick=0;const ease=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
 function frame(T){requestAnimationFrame(frame);const dt=Math.min(50,T-last);last=T;const goal=want?1:0;if(open!==goal){const x=calm?1:Math.min(1,(T-openT)/1900);open=want?ease(x):1-ease(x);if(x===1)open=goal;still=false}
  if(!(want&&open===1)||!still){m.x+=(m.tx-m.x)*.07;m.y+=(m.ty-m.y)*.07;
-  if(gl){gl.uniform2f(U.R,cv.width,cv.height);const mm=want?.5:m.x;gl.uniform2f(U.M,mm,want?.5:m.y);gl.uniform1f(U.T,calm?0:T/1000);gl.uniform1f(U.O,open);const st=$('room').offsetWidth||W()*.9;gl.uniform1f(U.G,Math.max(.012,Math.min(.13,((W()-st)/2-14)/W())));gl.uniform1f(U.P,calm?1:Math.min(1,Math.max(0,(T-born-300)/900)));gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArrays(gl.TRIANGLES,0,3)}
+  if(gl){gl.uniform2f(U.R,cv.width,cv.height);const mm=want?.5:m.x;gl.uniform2f(U.M,mm,want?.5:m.y);gl.uniform1f(U.T,calm?0:T/1000);gl.uniform1f(U.O,open);const st=$('room').offsetWidth||W()*.9;gl.uniform1f(U.G,Math.max(.012,Math.min(.13,((W()-st)/2-14)/W())));gl.uniform1f(U.P,calm?1:Math.min(1,Math.max(0,(T-born-300)/900))*(dim?.12:1));gl.uniform1f(U.B,burnt);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArrays(gl.TRIANGLES,0,3)}
   still=true}
  if(open<1&&(tick++&1))sign(T);if(open<1||dust.some(q=>q.l))air(T,dt);else if(!air.clean){ax.clearRect(0,0,ac.width,ac.height)}}
 let au;function snd(f){try{au=au||new(window.AudioContext||webkitAudioContext)();if(au.state==='suspended')au.resume();f(au,au.currentTime)}catch(e){}}
@@ -165,7 +170,13 @@ addEventListener('resize',size);size();if(D.fonts)D.fonts.ready.then(build);requ
 return{key(){noise(.05,2600,900,.05)},bad(){mode='bad';modeT=performance.now();tone(92,.35,.035,'sawtooth');const s=$('sign');s.classList.remove('shake');void s.offsetWidth;s.classList.add('shake')},
  win(){mode='win';modeT=performance.now();tone(784,.7,.03);tone(1175,.9,.025,'sine',.12)},
  open(){want=1;openT=performance.now();D.body.classList.add('open');noise(1.7,260,900,.07);if(!calm)burst()},
- close(){want=0;openT=performance.now();mode='idle';born=performance.now()-700;D.body.classList.remove('open');noise(1.5,800,240,.06)},calm}})();
+ show:{tiles:()=>[...D.querySelectorAll('.slots b')].map(e=>e.getBoundingClientRect()),tile(i){const e=D.querySelectorAll('.slots b')[i];if(e)e.classList.add('hot')},dark(v){dim=v},burn(v){burnt=v},
+  shake(x,y){for(const i of['velvet','gate'])$(i).style.translate=x||y?`${x}px ${y}px`:''},
+  smash(){dim=0;const B=D.body,box=D.querySelector('.box'),fly=(e,k,o={})=>{e.classList.add('bit');B.append(e);const r=Math.random,vx=o.vx??500+r()*1500,vy=o.vy??(r()-.6)*1300,sp=(r()-.5)*1500,z=1+r()*2.2,n=12,f=[];for(let i=0;i<=n;i++){const t=i/n*k;f.push({transform:`translate(${vx*t}px,${vy*t+900*t*t}px) rotate(${sp*t}deg) rotateX(${sp*t*.6}deg) scale(${1+(z-1)*i/n})`,opacity:i===n?0:1})}e.animate(f,{duration:k*1000,fill:'both'}).onfinish=()=>e.remove()};
+   sign(performance.now());const q=bc.getBoundingClientRect(),m=br*3.2;for(let l=0;l<8;l++){const a=dots.filter(d=>d.l===l),x0=Math.min(...a.map(d=>d.x))-m,x1=Math.max(...a.map(d=>d.x))+m,y0=Math.min(...a.map(d=>d.y))-m,y1=Math.max(...a.map(d=>d.y))+m,c=D.createElement('canvas');c.width=(x1-x0)*dpr;c.height=(y1-y0)*dpr;c.getContext('2d').drawImage(bc,x0*dpr,y0*dpr,c.width,c.height,0,0,c.width,c.height);c.style.cssText=`left:${q.left+x0}px;top:${q.top+y0}px;width:${x1-x0}px;height:${y1-y0}px`;fly(c,1.5,{vx:(l-2)*170+Math.random()*700})}
+   const b=box.getBoundingClientRect();for(const[s,vx]of[['polygon(0 0,31% 0,24% 38%,38% 60%,27% 100%,0 100%)',-140],['polygon(31% 0,68% 0,74% 44%,62% 70%,70% 100%,27% 100%,38% 60%,24% 38%)',420],['polygon(68% 0,100% 0,100% 100%,70% 100%,62% 70%,74% 44%)',1050]]){const c=box.cloneNode(true);c.style.cssText=`left:${b.left}px;top:${b.top}px;width:${b.width}px;margin:0;clip-path:${s}`;fly(c,1.3,{vx,vy:-420-Math.random()*300})}B.classList.add('broken')},
+  finish(){for(const i of['velvet','gate'])$(i).style.translate='';want=open=1;burnt=0;dim=0;still=false;openT=-1e6;D.body.classList.add('open','gone')}},
+ close(){D.body.classList.remove('broken');const g=D.body.classList.contains('gone');if(g){void $('gate').offsetWidth;D.body.classList.remove('gone')}for(const e of D.querySelectorAll('.slots .hot'))e.classList.remove('hot');burnt=0;dim=0;want=0;openT=performance.now();mode='idle';born=performance.now()-700;D.body.classList.remove('open');noise(1.5,800,240,.06)},calm}})();
 (()=>{const $=i=>document.getElementById(i),cv=$('cv'),cx=cv.getContext('2d',{alpha:false}),gx=$('glow').getContext('2d');
 let key,man,vid=null,url='',shown=false,busy=0,raf=0,muted=false,room=0,lt=0,leadRaf=0,game=null;
 const IC={play:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 3.5v17L21 12z"/></svg>',pause:'<svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/></svg>',on:'<svg class="i" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5zM15.5 9a4.2 4.2 0 010 6M18.2 6.2a8.2 8.2 0 010 11.6"/></svg>',off:'<svg class="i" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5"/></svg>'};
@@ -187,14 +198,19 @@ function hide(){if(game){game.pause();return}if($('cover').hidden&&!busy)cover(H
 function leader(job,get){cover('Loading 0%','');$('cover').className='lead';$('lead').hidden=false;let p=0,last=performance.now();return new Promise(done=>{(function f(T){if(job!==busy)return done();const now=performance.now(),dt=now-last;last=now;p=Math.min(get(),p+dt/(FX.calm?1:2400));$('num').textContent=Math.max(1,3-Math.floor(p*3));$('lead').style.setProperty('--a',(p*3%1)*360+'deg');$('why').textContent='Loading '+Math.round(p*100)+'%';if(p>=1)return done();leadRaf=requestAnimationFrame(f)})()})}
 async function load(v){const job=++busy;let n=0,end=0;const lead=leader(job,()=>end||n/v.parts.length*.97);
  try{const got=await Promise.all(v.parts.map(async p=>{const r=await fetch(p);if(!r.ok)throw 0;const b=await dec(new Uint8Array(await r.arrayBuffer()));n++;return b}));
-  if(job!==busy)return;if(v.game){const src=new TextDecoder().decode(got[0]);end=1;await lead;if(job!==busy)return;busy=0;$('stage').classList.add('gaming');try{game=new Function('api',src)({stage:$('stage'),calm:FX.calm,muted:()=>muted,mute:()=>$('mute').click(),full:big,ic:IC,focus:()=>document.activeElement&&document.activeElement.blur(),glow:c=>{gx.globalAlpha=.35;gx.drawImage(c,0,0,32,18);gx.globalAlpha=1}});$('cover').hidden=true}catch(e){console.error(e);endGame();cover(e.message==='nogl'?'This game needs a newer browser. Try Chrome or Safari on another device.':'The game could not start. Reload the page and try again.','')}return}
+  if(job!==busy)return;if(v.game){end=1;await lead;if(job!==busy)return;busy=0;runGame(new TextDecoder().decode(got[0]));return}
   const el=document.createElement('video');el.playsInline=true;el.preload='auto';el.disablePictureInPicture=true;el.disableRemotePlayback=true;const mine=URL.createObjectURL(new Blob(got,{type:'video/mp4'}));url=mine;
   await new Promise((ok,no)=>{el.onloadeddata=ok;el.onerror=no;el.src=mine;el.load();setTimeout(ok,6000)});end=1;await lead;if(job!==busy)return;
   vid=el;vid.muted=muted;vid.onended=()=>cover('That is the end of the trailer.','Watch again');busy=0;cover('Ready when you are.','Play trailer');play()}
  catch(e){if(job===busy){busy=0;cover('The video could not load. Check your connection, then enter your code again.','')}}}
+function runGame(src){$('stage').classList.add('gaming');try{game=new Function('api',src)({stage:$('stage'),calm:FX.calm,muted:()=>muted,mute:()=>$('mute').click(),full:big,ic:IC,focus:()=>document.activeElement&&document.activeElement.blur(),glow:c=>{gx.globalAlpha=.35;gx.drawImage(c,0,0,32,18);gx.globalAlpha=1}});$('cover').hidden=true;return true}catch(e){console.error(e);endGame();cover(e.message==='nogl'?'This game needs a newer browser. Try Chrome or Safari on another device.':'The game could not start. Reload the page and try again.','')}}
+// the secret game gets its own entrance; anything going wrong falls back to the normal curtain
+async function grand(v){const job=++busy,r=++room;let src;try{const q=await fetch(v.parts[0]);if(!q.ok)throw 0;src=new TextDecoder().decode(await dec(new Uint8Array(await q.arrayBuffer())))}catch(e){return false}
+ if(job!==busy)return true;busy=0;$('stage').classList.add('tall');$('title').textContent=v.title;$('sub').textContent=v.sub;$('room').hidden=false;prog();void $('room').offsetWidth;await new Promise(d=>requestAnimationFrame(()=>setTimeout(d,30)));
+ if(!runGame(src)){FX.open();return true}game.intro(FX.show,FX.show.finish);return true}
 function endGame(){if(game)game.stop();game=null;$('stage').classList.remove('gaming')}
 function leave(){busy++;endGame();const r=++room;if(vid){vid.pause();vid.removeAttribute('src');vid.load();vid=null}if(url){URL.revokeObjectURL(url);url=''}key=null;busy=0;cover('','');full(false);if(document.fullscreenElement)document.exitFullscreen();
- FX.close();$('code').value='';slots();say();setTimeout(()=>{if(r===room)$('room').hidden=true},1900);setTimeout(()=>r===room&&$('code').focus(),FX.calm?0:900)}
+ FX.close();$('code').value='';slots();say();setTimeout(()=>{if(r===room)$('room').hidden=true},1900);setTimeout(()=>r===room&&$('code').focus(),FX.calm?0:1350)}
 const f=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 function prog(){const p=vid&&vid.duration?vid.currentTime/vid.duration:0;if(document.activeElement!==$('seek')||shown)$('seek').value=p*1000;$('seek').style.setProperty('--p',p*100+'%');$('time').textContent=vid?f(vid.currentTime)+' / '+f(vid.duration||0):'0:00'}
 function draw(){if(!shown)return;cx.drawImage(vid,0,0,cv.width,cv.height);const now=performance.now(),t=now/1000;if(now-lt>70){lt=now;gx.globalAlpha=.35;gx.drawImage(vid,0,0,32,18);gx.globalAlpha=1}
@@ -227,6 +243,7 @@ function say(t,bad){$('msg').textContent=t||'Enter your code';$('msg').className
 async function enter(c){const b=$('open');if(b.disabled)return;if(norm(c).length<12){say('Type all 12 letters',1);FX.bad();$('code').focus();return}
  b.disabled=true;say('Checking');let v;try{v=await unlock(c)}catch(e){say(man?'Wrong code, try again':'No connection, try again',1);stale=true;FX.bad()}
  if(!v){b.disabled=false;$('code').focus();return}
+ if(v.game&&!FX.calm){say('Hold on tight');FX.win();$('code').blur();const ok=await grand(v);b.disabled=false;if(ok)return}
  say('Enjoy the show');FX.win();$('code').blur();const r=++room;await new Promise(d=>setTimeout(d,FX.calm?0:850));b.disabled=false;if(r!==room)return;$('stage').classList.toggle('tall',!!v.game);
  $('title').textContent=v.title;$('sub').textContent=v.sub;$('room').hidden=false;prog();void $('room').offsetWidth;FX.open();load(v)}
 $('code').oninput=()=>{const c=$('code'),v=norm(c.value).slice(0,12),was=document.querySelectorAll('.slots b.on').length;c.value=(v.match(/.{1,4}/g)||[]).join('-');slots();say();if(v.length!==was)FX.key()};

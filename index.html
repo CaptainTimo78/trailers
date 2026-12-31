@@ -51,6 +51,8 @@ h2{font:900 clamp(34px,5.6vw,66px)/.95 var(--sign);letter-spacing:.015em;text-tr
 #back:hover{background:var(--gold);color:var(--ink);box-shadow:0 0 30px #ffcf6b66}
 #stage{position:relative;aspect-ratio:16/9;background:#000;border-radius:10px;overflow:hidden;box-shadow:0 0 0 5px #0a0304,0 0 0 6.5px #6b4319,0 30px 80px #000c}
 #stage:fullscreen,#stage.full{border-radius:0;aspect-ratio:auto;width:100vw;height:100vh;box-shadow:none}#stage.full{position:fixed;inset:0;height:100dvh;z-index:9}
+#stage.gaming #bar,#stage.gaming #cv{display:none}
+@media(max-aspect-ratio:1/1){#stage.tall:not(.full):not(:fullscreen){aspect-ratio:auto;height:calc(100vh - 210px);height:calc(100dvh - 210px)}}
 #cv{display:block;width:100%;height:100%;object-fit:contain}
 #cover{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:20px;text-align:center;padding:20px;background:radial-gradient(#2a0b12,#080203 75%)}#cover p{max-width:38ch;font-weight:600}
 #lead{position:absolute;inset:0;background:radial-gradient(#e6dcc3,#a99c80);color:#1d1712;overflow:hidden;animation:film .13s steps(2) infinite}
@@ -165,7 +167,7 @@ return{key(){noise(.05,2600,900,.05)},bad(){mode='bad';modeT=performance.now();t
  open(){want=1;openT=performance.now();D.body.classList.add('open');noise(1.7,260,900,.07);if(!calm)burst()},
  close(){want=0;openT=performance.now();mode='idle';born=performance.now()-700;D.body.classList.remove('open');noise(1.5,800,240,.06)},calm}})();
 (()=>{const $=i=>document.getElementById(i),cv=$('cv'),cx=cv.getContext('2d',{alpha:false}),gx=$('glow').getContext('2d');
-let key,man,vid=null,url='',shown=false,busy=0,raf=0,muted=false,room=0,lt=0,leadRaf=0;
+let key,man,vid=null,url='',shown=false,busy=0,raf=0,muted=false,room=0,lt=0,leadRaf=0,game=null;
 const IC={play:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 3.5v17L21 12z"/></svg>',pause:'<svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/></svg>',on:'<svg class="i" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5zM15.5 9a4.2 4.2 0 010 6M18.2 6.2a8.2 8.2 0 010 11.6"/></svg>',off:'<svg class="i" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5"/></svg>'};
 const pp=on=>{$('pp').innerHTML=on?IC.pause:IC.play;$('pp').setAttribute('aria-label',on?'Pause':'Play')},mu=()=>{$('mute').innerHTML=muted?IC.off:IC.on;$('mute').setAttribute('aria-label',muted?'Unmute':'Mute')};pp(0);mu();
 const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),norm=s=>s.toUpperCase().replace(/[^A-Z0-9]/g,'');
@@ -180,16 +182,18 @@ async function unlock(code){const e=new TextEncoder();if(!man){const r=await fet
 function wipe(){cancelAnimationFrame(raf);cx.fillStyle='#000';cx.fillRect(0,0,cv.width,cv.height);gx.clearRect(0,0,32,18)}
 function cover(text,btn){shown=false;cancelAnimationFrame(leadRaf);if(vid)vid.pause();wipe();$('cover').hidden=false;$('cover').className='';$('lead').hidden=true;$('why').textContent=text;$('go').hidden=!btn;$('go').lastElementChild.textContent=btn||'';pp(0);$('stage').classList.remove('idle')}
 const HID='Video hidden. Recording and screenshots are not allowed for this preview.';
-function hide(){if($('cover').hidden&&!busy)cover(HID,'Continue watching')}
+function hide(){if(game){game.pause();return}if($('cover').hidden&&!busy)cover(HID,'Continue watching')}
 // film countdown doubles as the loading bar
 function leader(job,get){cover('Loading 0%','');$('cover').className='lead';$('lead').hidden=false;let p=0,last=performance.now();return new Promise(done=>{(function f(T){if(job!==busy)return done();const now=performance.now(),dt=now-last;last=now;p=Math.min(get(),p+dt/(FX.calm?1:2400));$('num').textContent=Math.max(1,3-Math.floor(p*3));$('lead').style.setProperty('--a',(p*3%1)*360+'deg');$('why').textContent='Loading '+Math.round(p*100)+'%';if(p>=1)return done();leadRaf=requestAnimationFrame(f)})()})}
 async function load(v){const job=++busy;let n=0,end=0;const lead=leader(job,()=>end||n/v.parts.length*.97);
  try{const got=await Promise.all(v.parts.map(async p=>{const r=await fetch(p);if(!r.ok)throw 0;const b=await dec(new Uint8Array(await r.arrayBuffer()));n++;return b}));
-  if(job!==busy)return;const el=document.createElement('video');el.playsInline=true;el.preload='auto';el.disablePictureInPicture=true;el.disableRemotePlayback=true;const mine=URL.createObjectURL(new Blob(got,{type:'video/mp4'}));url=mine;
+  if(job!==busy)return;if(v.game){const src=new TextDecoder().decode(got[0]);end=1;await lead;if(job!==busy)return;busy=0;$('stage').classList.add('gaming');try{game=new Function('api',src)({stage:$('stage'),calm:FX.calm,muted:()=>muted,mute:()=>$('mute').click(),full:big,ic:IC,focus:()=>document.activeElement&&document.activeElement.blur(),glow:c=>{gx.globalAlpha=.35;gx.drawImage(c,0,0,32,18);gx.globalAlpha=1}});$('cover').hidden=true}catch(e){console.error(e);endGame();cover(e.message==='nogl'?'This game needs a newer browser. Try Chrome or Safari on another device.':'The game could not start. Reload the page and try again.','')}return}
+  const el=document.createElement('video');el.playsInline=true;el.preload='auto';el.disablePictureInPicture=true;el.disableRemotePlayback=true;const mine=URL.createObjectURL(new Blob(got,{type:'video/mp4'}));url=mine;
   await new Promise((ok,no)=>{el.onloadeddata=ok;el.onerror=no;el.src=mine;el.load();setTimeout(ok,6000)});end=1;await lead;if(job!==busy)return;
   vid=el;vid.muted=muted;vid.onended=()=>cover('That is the end of the trailer.','Watch again');busy=0;cover('Ready when you are.','Play trailer');play()}
  catch(e){if(job===busy){busy=0;cover('The video could not load. Check your connection, then enter your code again.','')}}}
-function leave(){busy++;const r=++room;if(vid){vid.pause();vid.removeAttribute('src');vid.load();vid=null}if(url){URL.revokeObjectURL(url);url=''}key=null;busy=0;cover('','');full(false);if(document.fullscreenElement)document.exitFullscreen();
+function endGame(){if(game)game.stop();game=null;$('stage').classList.remove('gaming')}
+function leave(){busy++;endGame();const r=++room;if(vid){vid.pause();vid.removeAttribute('src');vid.load();vid=null}if(url){URL.revokeObjectURL(url);url=''}key=null;busy=0;cover('','');full(false);if(document.fullscreenElement)document.exitFullscreen();
  FX.close();$('code').value='';slots();say();setTimeout(()=>{if(r===room)$('room').hidden=true},1900);setTimeout(()=>r===room&&$('code').focus(),FX.calm?0:900)}
 const f=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 function prog(){const p=vid&&vid.duration?vid.currentTime/vid.duration:0;if(document.activeElement!==$('seek')||shown)$('seek').value=p*1000;$('seek').style.setProperty('--p',p*100+'%');$('time').textContent=vid?f(vid.currentTime)+' / '+f(vid.duration||0):'0:00'}
@@ -223,7 +227,7 @@ function say(t,bad){$('msg').textContent=t||'Enter your code';$('msg').className
 async function enter(c){const b=$('open');if(b.disabled)return;if(norm(c).length<12){say('Type all 12 letters',1);FX.bad();$('code').focus();return}
  b.disabled=true;say('Checking');let v;try{v=await unlock(c)}catch(e){say(man?'Wrong code, try again':'No connection, try again',1);stale=true;FX.bad()}
  if(!v){b.disabled=false;$('code').focus();return}
- say('Enjoy the show');FX.win();$('code').blur();const r=++room;await new Promise(d=>setTimeout(d,FX.calm?0:850));b.disabled=false;if(r!==room)return;
+ say('Enjoy the show');FX.win();$('code').blur();const r=++room;await new Promise(d=>setTimeout(d,FX.calm?0:850));b.disabled=false;if(r!==room)return;$('stage').classList.toggle('tall',!!v.game);
  $('title').textContent=v.title;$('sub').textContent=v.sub;$('room').hidden=false;prog();void $('room').offsetWidth;FX.open();load(v)}
 $('code').oninput=()=>{const c=$('code'),v=norm(c.value).slice(0,12),was=document.querySelectorAll('.slots b.on').length;c.value=(v.match(/.{1,4}/g)||[]).join('-');slots();say();if(v.length!==was)FX.key()};
 let stale=false;$('code').addEventListener('beforeinput',e=>{if(stale&&e.inputType.startsWith('insert'))$('code').value='';stale=false});

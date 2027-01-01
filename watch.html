@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Word Match — Access</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:#100509;color:#fff4d8;font:16px system-ui,sans-serif}
+main{width:min(760px,100%);padding:28px;border:1px solid #a87936;border-radius:16px;background:#310914;box-shadow:0 18px 60px #0009}
+h1{margin:0 0 8px;color:#ffcf6b}p{color:#e4c9b4}
+form{display:flex;gap:10px;flex-wrap:wrap;margin:22px 0}
+input{flex:1;min-width:190px;padding:14px;border:1px solid #c99b59;border-radius:8px;background:#fff8e8;color:#18090b;font:700 18px ui-monospace,monospace;text-transform:uppercase;letter-spacing:.12em}
+button{padding:14px 20px;border:0;border-radius:8px;background:#ffcf6b;color:#2b1008;font-weight:800;cursor:pointer}
+#message{min-height:24px;color:#ffd27a}video{display:block;width:100%;border-radius:10px;background:#000} [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>Word Match</h1>
+<p>Enter your 12-character access code to watch the video.</p>
+<form id="unlock">
+<input id="code" maxlength="12" minlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="12-character code" aria-label="Access code" required>
+<button type="submit">Unlock video</button>
+</form>
+<p id="message" role="status" aria-live="polite"></p>
+<section id="player" hidden>
+<video controls playsinline preload="metadata">
+<source src="Word%20Match.mp4" type="video/mp4">
+Your browser does not support MP4 playback.
+</video>
+</section>
+</main>
+<script>
+const ACCESS_CODE = "WM7K29P4X8Q1";
+const form = document.getElementById("unlock");
+const input = document.getElementById("code");
+const message = document.getElementById("message");
+const player = document.getElementById("player");
+form.addEventListener("submit", event => {
+  event.preventDefault();
+  const entered = input.value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (entered.length !== 12 || entered !== ACCESS_CODE) {
+    player.hidden = true;
+    message.textContent = "Incorrect code. Please try again.";
+    return;
+  }
+  message.textContent = "Access granted.";
+  player.hidden = false;
+});
+input.addEventListener("input", () => {
+  input.value = input.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
+});
+</script>
+</body>
+</html>
